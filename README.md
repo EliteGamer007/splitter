@@ -6,6 +6,8 @@ A federated social network built as a college team project with Go, Next.js and 
 
 > The repaired portfolio deployment was released on 3 November 2026. The primary API reports its release revision at `/api/v1/status`; the historical second service is suspended. See the [release report](docs/REPAIR_STATUS.md) for verification and operational limits.
 
+[Follow a signed reply across two disposable servers](docs/TWO_PEERS.md) · [Integration test](tests/peers/roundtrip_test.go)
+
 ## Features
 
 - Social feed with photo posts, likes, reposts, bookmarks, nested replies, search and hashtags.
@@ -55,7 +57,7 @@ go run ./cmd/server
 
 The server does not migrate the schema, reset credentials or create administrators on startup. To create the first administrator, use `cmd/bootstrap-admin` with the documented environment variables in [DEPLOYMENT.md](DEPLOYMENT.md).
 
-The frontend is a **separate repository** at [Jaswita/Splitter-frontend](https://github.com/EliteGamer007/Splitter-frontend). In a combined local checkout:
+The frontend is a **separate repository** at [EliteGamer007/Splitter-frontend](https://github.com/EliteGamer007/Splitter-frontend), the deployment fork of [Jaswita/Splitter-frontend](https://github.com/Jaswita/Splitter-frontend). In a combined local checkout:
 
 ```sh
 cd Splitter-frontend

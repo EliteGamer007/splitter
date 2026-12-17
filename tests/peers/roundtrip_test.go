@@ -220,6 +220,19 @@ func TestSignedThread(t *testing.T) {
 	a.api(t, alice.Token, "/posts", url.Values{"content": {"Just our group"}, "visibility": {"followers"}}, 201, &private)
 	a.api(t, eve.Token, "/posts/"+private.ID+"/replies", nil, 404, nil)
 	a.api(t, eve.Token, "/posts/"+private.ID+"/replies", map[string]string{"content": "No access"}, 404, nil)
+	var restrictedID string
+	eventually(t, "follower-only post delivered to Bob", func() bool {
+		return b.pool.QueryRow(ctx, "SELECT id FROM posts WHERE original_post_uri=$1", a.URL+"/posts/"+private.ID).Scan(&restrictedID) == nil
+	})
+	b.api(t, bob.Token, "/posts/"+restrictedID+"/replies", map[string]string{"content": "Private route"}, 201, nil)
+	eventually(t, "private reply visible to Alice", func() bool {
+		var list []models.Reply
+		a.api(t, alice.Token, "/posts/"+private.ID+"/replies", nil, 200, &list)
+		return len(list) == 1 && list[0].Content == "Private route" && list[0].IsRemote
+	})
+	a.api(t, eve.Token, "/posts/"+private.ID+"/replies", nil, 404, nil)
+	a.api(t, "", "/posts/"+private.ID+"/replies", nil, 404, nil)
+	t.Log("Alice sees Bob's restricted reply. Eve and anonymous visitors cannot read the thread.")
 	if script := os.Getenv("PEER_BROWSER_SCRIPT"); script != "" {
 		payload, err := json.Marshal([]any{[]any{a.URL, alice, root.ID}, []any{b.URL, bob, remoteID}})
 		check(t, err)
@@ -228,5 +241,16 @@ func TestSignedThread(t *testing.T) {
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		check(t, cmd.Run())
+	}
+	// Local and remote replies share one ordered page boundary.
+	a.api(t, alice.Token, "/posts/"+root.ID+"/replies", map[string]string{"content": "See you there."}, 201, nil)
+	seen := map[string]bool{}
+	for offset := 0; offset < 2; offset++ {
+		var page []models.Reply
+		a.api(t, alice.Token, fmt.Sprintf("/posts/%s/replies?limit=1&offset=%d", root.ID, offset), nil, 200, &page)
+		if len(page) != 1 || seen[page[0].ID] {
+			t.Fatalf("invalid mixed page %d: %+v", offset, page)
+		}
+		seen[page[0].ID] = true
 	}
 }
