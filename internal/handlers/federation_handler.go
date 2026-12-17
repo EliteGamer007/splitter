@@ -430,8 +430,9 @@ func (h *FederationHandler) GetFederatedTimeline(c echo.Context) error {
 			repostCount, _ := remotePost["repost_count"].(float64)
 			originalURI, _ := remotePost["original_post_uri"].(string)
 
-			if authorDID == "" && username != "" {
-				authorDID = fmt.Sprintf("%s/ap/users/%s", baseURL, username)
+			// Peer feeds may carry a server-local DID. Replies need a routable actor URI.
+			if !strings.HasPrefix(authorDID, "https://") && !strings.HasPrefix(authorDID, "http://") && username != "" {
+				authorDID = fmt.Sprintf("%s/ap/users/%s", strings.TrimRight(baseURL, "/"), url.PathEscape(username))
 			}
 
 			// Build original_post_uri if not provided (remote instance's canonical URI)

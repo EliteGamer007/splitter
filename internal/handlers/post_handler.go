@@ -180,6 +180,14 @@ func (h *PostHandler) GetPost(c echo.Context) error {
 		})
 	}
 
+	if h.cfg != nil {
+		remote, err := repository.RemoteReplyCount(c.Request().Context(), postID, viewerDID(c), h.cfg.Federation.URL)
+		if err != nil {
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Could not count thread replies"})
+		}
+		post.DirectReplyCount += remote
+		post.TotalReplyCount += remote
+	}
 	if post.InReplyToURI != "" {
 		post.ParentContext = h.resolveParentContext(c.Request().Context(), post.InReplyToURI, viewerDID(c))
 	}

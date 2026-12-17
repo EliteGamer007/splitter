@@ -7,6 +7,7 @@ import (
 
 // Reply represents a threaded reply
 type Reply struct {
+	IsRemote         bool       `json:"is_remote,omitempty"`
 	ID               string     `json:"id"`
 	PostID           string     `json:"post_id"`
 	ParentID         *string    `json:"parent_id,omitempty"`

@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"splitter/internal/db"
 	"splitter/internal/models"
@@ -137,38 +138,41 @@ func (r *ReplyRepository) GetByPostIDPage(ctx context.Context, postID, userDID s
 	if !allowed {
 		return nil, fmt.Errorf("post not found")
 	}
-	// If userDID is provided, check liked status
-	var query string
-	var args []interface{}
+	return r.ThreadPage(ctx, postID, userDID, "", limit, offset)
+}
 
-	if userDID != "" {
-		query = `
-			SELECT r.id, r.post_id, r.parent_id, r.author_did, r.content, r.depth,
-			       r.likes_count, r.direct_reply_count, r.total_reply_count, r.created_at, r.updated_at,
-			       COALESCE(u.username, 'unknown'),
-			       COALESCE((SELECT COUNT(*) > 0 FROM reply_interactions WHERE reply_id = r.id AND actor_did = $2), false) as liked
-			FROM replies r
- JOIN posts p ON p.id=r.post_id
-			LEFT JOIN users u ON r.author_did = u.did
-			WHERE r.post_id = $1 AND r.deleted_at IS NULL AND ` + postVisibilitySQL("p", "$2") + `
-			ORDER BY r.likes_count DESC, r.created_at ASC,r.id ASC LIMIT $3 OFFSET $4
-		`
-		args = []interface{}{postID, userDID, limit, offset}
-	} else {
-		query = `
-			SELECT r.id, r.post_id, r.parent_id, r.author_did, r.content, r.depth,
-			       r.likes_count, r.direct_reply_count, r.total_reply_count, r.created_at, r.updated_at,
-			       COALESCE(u.username, 'unknown'),
-			       ($2::text<>'' AND false) as liked
-			FROM replies r
- JOIN posts p ON p.id=r.post_id
-			LEFT JOIN users u ON r.author_did = u.did
-			WHERE r.post_id = $1 AND r.deleted_at IS NULL AND ` + postVisibilitySQL("p", "$2") + `
-			ORDER BY r.likes_count DESC, r.created_at ASC,r.id ASC LIMIT $3 OFFSET $4
-		`
-		args = []interface{}{postID, userDID, limit, offset}
-	}
+// Match a Note to the canonical parent URI, never just a UUID suffix.
+// Check both audiences. The same predicate drives pagination and counts.
+func remoteThreadSQL() string {
+	return ` FROM posts p JOIN posts n ON n.in_reply_to_uri =
+ CASE WHEN p.is_remote THEN NULLIF(p.original_post_uri,'')
+ ELSE NULLIF($3::text,'') || '/posts/' || p.id::text END
+ WHERE p.id=$1 AND n.is_remote AND n.id<>p.id AND ` + postVisibilitySQL("p", "$2") + " AND " + postVisibilitySQL("n", "$2")
+}
 
+func RemoteReplyCount(ctx context.Context, postID, viewer, origin string) (int, error) {
+	var n int
+	err := db.GetDB().QueryRow(ctx, "SELECT count(*)"+remoteThreadSQL(), postID, viewer, strings.TrimRight(origin, "/")).Scan(&n)
+	return n, err
+}
+
+func (r *ReplyRepository) ThreadPage(ctx context.Context, postID, userDID, origin string, limit, offset int) ([]*models.Reply, error) {
+	limit, offset = boundedPage(limit, offset, 20)
+	// A remote reply remains a Note so that edits, deletion and audience
+	// changes apply immediately without copying private content into replies.
+	query := `WITH thread AS (
+ SELECT r.id,r.post_id,r.parent_id,r.author_did,r.content,r.depth,r.likes_count,
+ r.direct_reply_count,r.total_reply_count,r.created_at,r.updated_at,false AS is_remote
+ FROM replies r JOIN posts p ON p.id=r.post_id
+ WHERE r.post_id=$1 AND r.deleted_at IS NULL AND ` + postVisibilitySQL("p", "$2") + `
+ UNION ALL
+ SELECT n.id,p.id,NULL::uuid,n.author_did,n.content,1,0,n.direct_reply_count,n.total_reply_count,
+ n.created_at,n.updated_at,true ` + remoteThreadSQL() + `)
+ SELECT r.*,COALESCE(u.username,NULLIF(regexp_replace(r.author_did,'^.*/',''),''),'unknown'),
+ (NOT r.is_remote AND $2::text<>'' AND EXISTS(SELECT 1 FROM reply_interactions ri WHERE ri.reply_id=r.id AND ri.actor_did=$2))
+ FROM thread r LEFT JOIN users u ON u.did=r.author_did
+ ORDER BY r.likes_count DESC,r.created_at ASC,r.id ASC LIMIT $4 OFFSET $5`
+	args := []any{postID, userDID, strings.TrimRight(origin, "/"), limit, offset}
 	rows, err := db.GetDB().Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get replies: %w", err)
@@ -190,6 +194,7 @@ func (r *ReplyRepository) GetByPostIDPage(ctx context.Context, postID, userDID s
 			&reply.TotalReplyCount,
 			&reply.CreatedAt,
 			&reply.UpdatedAt,
+			&reply.IsRemote,
 			&reply.Username,
 			&reply.Liked,
 		)
@@ -199,7 +204,7 @@ func (r *ReplyRepository) GetByPostIDPage(ctx context.Context, postID, userDID s
 		replies = append(replies, &reply)
 	}
 
-	return replies, nil
+	return replies, rows.Err()
 }
 
 // GetByID retrieves a single reply by ID

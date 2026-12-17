@@ -109,16 +109,17 @@ func (h *ReplyHandler) CreateReply(c echo.Context) error {
 			// For remote posts, use the original_post_uri; for local posts, build a local URL
 			parentPost, pErr := h.PostRepo.GetByID(context.Background(), req.PostID)
 			var inReplyTo string
-			if pErr == nil && parentPost.IsRemote && parentPost.OriginalPostURI != "" {
+			if pErr != nil || parentPost == nil {
+				return
+			}
+			if parentPost.IsRemote && parentPost.OriginalPostURI != "" {
 				inReplyTo = parentPost.OriginalPostURI
 			} else {
 				inReplyTo = fmt.Sprintf("%s/posts/%s", strings.TrimRight(h.cfg.Federation.URL, "/"), req.PostID)
 			}
 
 			activity := federation.BuildCreateNoteActivity(actorURI, reply.ID, reply.Content, reply.CreatedAt, "", inReplyTo)
-			if pErr != nil || parentPost == nil {
-				return
-			}
+
 			audienceOwner := authorDID
 			if parentPost.Visibility != "public" {
 				audienceOwner = parentPost.AuthorDID
@@ -126,11 +127,12 @@ func (h *ReplyHandler) CreateReply(c echo.Context) error {
 			federation.DeliverPostToAudience(activity, audienceOwner, parentPost.Visibility)
 
 			// If replying to a remote post, also deliver directly to the remote author
-			if pErr == nil && parentPost.IsRemote && parentPost.AuthorDID != "" {
+			if parentPost.IsRemote && parentPost.AuthorDID != "" {
 				if parentPost.Visibility != "public" {
 					activity.To = []string{parentPost.AuthorDID}
 					activity.CC = nil
 					if note, ok := activity.Object.(federation.Note); ok {
+						note.Visibility = parentPost.Visibility
 						note.To = activity.To
 						note.CC = nil
 						activity.Object = note
@@ -179,7 +181,11 @@ func (h *ReplyHandler) GetReplies(c echo.Context) error {
 	if n, err := strconv.Atoi(c.QueryParam("offset")); err == nil && n >= 0 {
 		offset = n
 	}
-	replies, err := h.Repo.GetByPostIDPage(c.Request().Context(), postID, userDID, limit, offset)
+	origin := ""
+	if h.cfg != nil {
+		origin = h.cfg.Federation.URL
+	}
+	replies, err := h.Repo.ThreadPage(c.Request().Context(), postID, userDID, origin, limit, offset)
 	if err != nil {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to fetch replies"})
 	}
