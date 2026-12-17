@@ -337,29 +337,11 @@ func (h *InboxHandler) handleFollow(c echo.Context, activity map[string]interfac
 	if _, err = federation.EnsureRemoteUser(ctx, actorURI); err != nil {
 		return c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "Unable to resolve follower"})
 	}
-	// Store follow relationship
-	// Use remote actor URI as follower_did for remote users
-	followerDID := actorURI
-	if remoteActor != nil {
-		followerDID = remoteActor.ActorURI
-	}
-
-	_, err = db.GetDB().Exec(ctx,
-		`INSERT INTO follows (follower_did, following_did, status)
-		 VALUES ($1, $2, $3)
-		 ON CONFLICT DO NOTHING`,
-		followerDID, localUser.DID, func() string {
-			if localUser.IsLocked {
-				return "pending"
-			}
-			return "accepted"
-		}(),
-	)
+	follow, err := repository.NewFollowRepository().Create(ctx, actorURI, localUser.DID)
 	if err != nil {
-		log.Printf("[Inbox] Failed to create follow: %v", err)
+		return c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "Unable to save follow"})
 	}
-
-	if localUser.IsLocked {
+	if follow.Status != "accepted" {
 		if id, _ := activity["id"].(string); id != "" {
 			federation.MarkActivityProcessed(ctx, id)
 		}
@@ -553,12 +535,21 @@ func (h *InboxHandler) handleCreate(c echo.Context, activity map[string]interfac
 	} else if (visibility != "circle" && visibility != "followers") || len(localRecipients) == 0 {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Note must have an authorized audience"})
 	}
+	if strings.TrimSpace(noteID) == "" {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Note requires an id"})
+	}
 	// Store explicit recipients and content together; never turn a restricted Note into a public feed item.
 	tx, err := db.GetDB().Begin(ctx)
 	if err != nil {
 		return c.JSON(503, map[string]string{"error": "Database unavailable"})
 	}
 	defer tx.Rollback(ctx)
+	// A shared inbox and an individual inbox can receive the same Note
+	// concurrently. Serialize just this URI, including on older schemas
+	// without a unique index. Never resurrect a deleted Note.
+	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", noteID); err != nil {
+		return c.JSON(503, map[string]string{"error": "Unable to reserve note"})
+	}
 	// POST Handling
 	log.Printf("[Inbox] Remote post received")
 
@@ -570,7 +561,7 @@ func (h *InboxHandler) handleCreate(c echo.Context, activity map[string]interfac
 	var postID string
 	err = tx.QueryRow(ctx,
 		`INSERT INTO posts (author_did, content, visibility, is_remote, original_post_uri, in_reply_to_uri, created_at)
-		 VALUES ($1, $2, $6, true, $3, NULLIF($4, ''), $5)
+		 SELECT $1, $2, $6, true, $3, NULLIF($4, ''), $5 WHERE NOT EXISTS (SELECT 1 FROM posts WHERE original_post_uri=$3)
 		 ON CONFLICT DO NOTHING
 		 RETURNING id`,
 		actorURI, content, noteID, inReplyTo, publishedTime, visibility,

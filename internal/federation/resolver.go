@@ -248,31 +248,24 @@ func getRemoteActorFromCache(ctx context.Context, username, domain string) (*Rem
 
 // upsertRemoteActor inserts or updates a remote actor in the cache
 func upsertRemoteActor(ctx context.Context, actor *RemoteActor) error {
-	// The remote_actors table has both legacy NOT NULL columns (instance_domain, public_key, outbox_url)
-	// and newer columns (domain, public_key_pem, display_name, avatar_url).
-	// We must populate both sets to satisfy NOT NULL constraints.
-	instanceDomain := actor.Domain
-	if instanceDomain == "" {
-		instanceDomain = "unknown"
+	// Older deployments require two extra NOT NULL columns. Keep fresh
+	// installations and upgraded databases on the same code path.
+	var legacy bool
+	pool := db.GetDB()
+	err := pool.QueryRow(ctx, "SELECT EXISTS (SELECT FROM pg_attribute WHERE attrelid='remote_actors'::regclass AND attname='instance_domain' AND NOT attisdropped)").Scan(&legacy)
+	if err != nil {
+		return err
 	}
-	publicKey := actor.PublicKeyPEM
-	if publicKey == "" {
-		publicKey = ""
+	cols, values, updates := "", "", ""
+	if legacy {
+		cols = ",instance_domain,public_key"
+		values = ",$3,$6"
+		updates = ",instance_domain=$3,public_key=$6"
 	}
-	outboxURL := actor.OutboxURL
-	if outboxURL == "" {
-		outboxURL = ""
-	}
-
-	_, err := db.GetDB().Exec(ctx,
-		`INSERT INTO remote_actors (actor_uri, username, domain, instance_domain, inbox_url, outbox_url, public_key, public_key_pem, encryption_public_key, display_name, avatar_url, last_fetched_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now())
-		 ON CONFLICT (actor_uri) DO UPDATE SET
-		   inbox_url = $5, outbox_url = $6, public_key = $7, public_key_pem = $8,
-		   encryption_public_key = $9, display_name = $10, avatar_url = $11, instance_domain = $4, last_fetched_at = now()`,
-		actor.ActorURI, actor.Username, actor.Domain, instanceDomain, actor.InboxURL,
-		outboxURL, publicKey, actor.PublicKeyPEM, actor.EncryptionPublicKey, actor.DisplayName, actor.AvatarURL,
-	)
+	_, err = pool.Exec(ctx, `INSERT INTO remote_actors (actor_uri,username,domain,inbox_url,outbox_url,public_key_pem,encryption_public_key,display_name,avatar_url,last_fetched_at`+cols+`)
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,now()`+values+`)
+ ON CONFLICT (actor_uri) DO UPDATE SET username=$2, domain=$3, inbox_url=$4,outbox_url=$5,public_key_pem=$6,encryption_public_key=$7,display_name=$8,avatar_url=$9,last_fetched_at=now()`+updates,
+		actor.ActorURI, actor.Username, actor.Domain, actor.InboxURL, actor.OutboxURL, actor.PublicKeyPEM, actor.EncryptionPublicKey, actor.DisplayName, actor.AvatarURL)
 	return err
 }
 

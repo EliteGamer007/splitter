@@ -29,6 +29,15 @@ type Follow struct {
 
 // Create creates a new follow relationship
 func (r *FollowRepository) Create(ctx context.Context, followerDID, followingDID string) (*Follow, error) {
+	return r.create(ctx, followerDID, followingDID, false)
+}
+
+// RequestRemote waits for a signed Accept, even when the local copy looks unlocked.
+func (r *FollowRepository) RequestRemote(ctx context.Context, followerDID, followingDID string) (*Follow, error) {
+	return r.create(ctx, followerDID, followingDID, true)
+}
+
+func (r *FollowRepository) create(ctx context.Context, followerDID, followingDID string, remote bool) (*Follow, error) {
 	if followerDID == followingDID {
 		return nil, fmt.Errorf("cannot follow yourself")
 	}
@@ -65,7 +74,7 @@ func (r *FollowRepository) Create(ctx context.Context, followerDID, followingDID
 		return &follow, nil
 	}
 	status := "accepted"
-	if locked {
+	if locked || remote {
 		status = "pending"
 	}
 	err = tx.QueryRow(ctx, `INSERT INTO follows(follower_did,following_did,status) VALUES($1,$2,$3) RETURNING id,follower_did,following_did,status,created_at::text`, followerDID, followingDID, status).Scan(&follow.ID, &follow.FollowerDID, &follow.FollowingDID, &follow.Status, &follow.CreatedAt)
