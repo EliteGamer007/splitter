@@ -337,29 +337,11 @@ func (h *InboxHandler) handleFollow(c echo.Context, activity map[string]interfac
 	if _, err = federation.EnsureRemoteUser(ctx, actorURI); err != nil {
 		return c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "Unable to resolve follower"})
 	}
-	// Store follow relationship
-	// Use remote actor URI as follower_did for remote users
-	followerDID := actorURI
-	if remoteActor != nil {
-		followerDID = remoteActor.ActorURI
-	}
-
-	_, err = db.GetDB().Exec(ctx,
-		`INSERT INTO follows (follower_did, following_did, status)
-		 VALUES ($1, $2, $3)
-		 ON CONFLICT DO NOTHING`,
-		followerDID, localUser.DID, func() string {
-			if localUser.IsLocked {
-				return "pending"
-			}
-			return "accepted"
-		}(),
-	)
+	follow, err := repository.NewFollowRepository().Create(ctx, actorURI, localUser.DID)
 	if err != nil {
-		log.Printf("[Inbox] Failed to create follow: %v", err)
+		return c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "Unable to save follow"})
 	}
-
-	if localUser.IsLocked {
+	if follow.Status != "accepted" {
 		if id, _ := activity["id"].(string); id != "" {
 			federation.MarkActivityProcessed(ctx, id)
 		}

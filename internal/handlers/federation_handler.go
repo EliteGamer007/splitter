@@ -236,21 +236,12 @@ func (h *FederationHandler) FollowRemoteUser(c echo.Context) error {
 	// Ensure ghost user exists locally so GetFollowing JOIN works
 	_, err = federation.EnsureRemoteUser(c.Request().Context(), remoteActor.ActorURI)
 	if err != nil {
-		log.Printf("[Federation] Failed to ensure remote user: %v", err)
+		return c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "Unable to resolve remote account"})
 	}
-
-	// Store follow locally as accepted (both instances auto-accept)
-	remoteDID := remoteActor.ActorURI
-	_, err = db.GetDB().Exec(c.Request().Context(),
-		`INSERT INTO follows (follower_did, following_did, status)
-		 VALUES ($1, $2, 'pending')
-		 ON CONFLICT (follower_did, following_did) DO NOTHING`,
-		localUser.DID, remoteDID,
-	)
+	_, err = repository.NewFollowRepository().RequestRemote(c.Request().Context(), localUser.DID, remoteActor.ActorURI)
 	if err != nil {
-		log.Printf("[Federation] Failed to store follow: %v", err)
+		return c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "Unable to save follow request"})
 	}
-
 	// Send Follow activity to remote instance
 	localActorURI := fmt.Sprintf("%s/ap/users/%s", h.cfg.Federation.URL, localUser.Username)
 	err = federation.SendFollow(localActorURI, remoteActor)
