@@ -717,23 +717,19 @@ func (h *AdminHandler) GetFederationInspector(c echo.Context) error {
 
 	incomingPerMinute := 0
 	outgoingPerMinute := 0
-	retryQueue := 0
-	validationRate := 100.0
+	retryQueue, stopped := 0, 0
+	var deliveryRate *float64
 
 	_ = db.GetDB().QueryRow(ctx, `SELECT COUNT(*) FROM inbox_activities WHERE received_at > now() - interval '1 minute'`).Scan(&incomingPerMinute)
 	_ = db.GetDB().QueryRow(ctx, `SELECT COUNT(*) FROM outbox_activities WHERE created_at > now() - interval '1 minute'`).Scan(&outgoingPerMinute)
-	_ = db.GetDB().QueryRow(ctx, `SELECT COUNT(*) FROM outbox_activities WHERE status IN ('pending','failed')`).Scan(&retryQueue)
-	_ = db.GetDB().QueryRow(ctx, `
-		SELECT COALESCE(
-			ROUND(
-				(SUM(CASE WHEN status = 'sent' THEN 1 ELSE 0 END)::numeric / NULLIF(COUNT(*), 0)) * 100,
-				2
-			),
-			100
-		)
-		FROM outbox_activities
-		WHERE created_at > now() - interval '1 hour'
-	`).Scan(&validationRate)
+	if err := db.GetDB().QueryRow(ctx, `SELECT
+ COUNT(*) FILTER (WHERE status IN ('pending','failed') AND next_retry_at IS NOT NULL),
+ COUNT(*) FILTER (WHERE status='failed' AND next_retry_at IS NULL),
+ 100.0 * COUNT(*) FILTER (WHERE status='sent' AND created_at > now()-interval '1 hour')
+ / NULLIF(COUNT(*) FILTER (WHERE created_at > now()-interval '1 hour'),0)
+ FROM outbox_activities WHERE source_post_id IS NOT NULL`).Scan(&retryQueue, &stopped, &deliveryRate); err != nil {
+		return c.JSON(503, map[string]string{"error": "Cannot load delivery totals"})
+	}
 
 	type serverRow struct {
 		Domain          string
@@ -757,7 +753,7 @@ func (h *AdminHandler) GetFederationInspector(c echo.Context) error {
 			UNION
 			SELECT DISTINCT domain FROM federation_failures
 			UNION
-			SELECT DISTINCT regexp_replace(target_inbox, '^https?://([^/]+)/?.*$', '\\1') AS domain
+			SELECT DISTINCT split_part(target_inbox,'/',3) AS domain
 			FROM outbox_activities
 			WHERE target_inbox ILIKE 'http%'
 		)
@@ -772,7 +768,7 @@ func (h *AdminHandler) GetFederationInspector(c echo.Context) error {
 			COALESCE((SELECT COUNT(*) FROM inbox_activities i WHERE i.actor_uri ILIKE '%' || d.domain || '%' AND i.received_at > now() - interval '1 minute'), 0) AS incoming_m,
 			COALESCE((SELECT COUNT(*) FROM outbox_activities o WHERE o.target_inbox ILIKE '%' || d.domain || '%' AND o.created_at > now() - interval '1 minute'), 0) AS outgoing_m,
 			COALESCE((SELECT COUNT(*) FROM outbox_activities o WHERE o.target_inbox ILIKE '%' || d.domain || '%' AND o.status = 'failed' AND o.created_at > now() - interval '1 hour'), 0) AS failed_h,
-			COALESCE((SELECT COUNT(*) FROM outbox_activities o WHERE o.target_inbox ILIKE '%' || d.domain || '%' AND o.status IN ('pending','failed')), 0) AS retry_queue,
+			COALESCE((SELECT COUNT(*) FROM outbox_activities o WHERE o.target_inbox ILIKE '%' || d.domain || '%' AND o.status IN ('pending','failed') AND o.source_post_id IS NOT NULL AND o.next_retry_at IS NOT NULL), 0) AS retry_queue,
 			COALESCE((SELECT ff.circuit_open_until > now() FROM federation_failures ff WHERE ff.domain = d.domain), false) AS circuit_open,
 			COALESCE((SELECT ir.reputation_score FROM instance_reputation ir WHERE ir.domain = d.domain), 100) AS reputation_score
 		FROM domains d
@@ -823,20 +819,21 @@ func (h *AdminHandler) GetFederationInspector(c echo.Context) error {
 	failingRows, err := db.GetDB().Query(ctx, `
 		WITH parsed AS (
 			SELECT
-				regexp_replace(target_inbox, '^https?://([^/]+)/?.*$', '\\1') AS domain,
+				split_part(target_inbox,'/',3) AS domain,
 				retry_count,
 				status,
 				next_retry_at,
 				last_error
 			FROM outbox_activities
 			WHERE target_inbox ILIKE 'http%'
-			  AND status IN ('pending','failed')
+			  AND source_post_id IS NOT NULL AND status IN ('pending','failed')
 		)
 		SELECT
 			domain,
-			COUNT(*) AS queued,
+			COUNT(*) FILTER (WHERE next_retry_at IS NOT NULL) AS queued,
+ COUNT(*) FILTER (WHERE next_retry_at IS NULL) AS stopped,
 			MAX(retry_count) AS max_retry_count,
-			MAX(next_retry_at) AS next_retry_at,
+			MIN(next_retry_at) AS next_retry_at,
 			MAX(COALESCE(last_error, '')) AS last_error,
 			COALESCE((SELECT ff.circuit_open_until FROM federation_failures ff WHERE ff.domain = parsed.domain), NULL) AS circuit_open_until
 		FROM parsed
@@ -852,12 +849,12 @@ func (h *AdminHandler) GetFederationInspector(c echo.Context) error {
 	failingDomains := make([]map[string]interface{}, 0)
 	for failingRows.Next() {
 		var domain string
-		var queued, maxRetryCount int
+		var queued, stoppedCount, maxRetryCount int
 		var nextRetryAt *time.Time
 		var lastError string
 		var circuitOpenUntil *time.Time
 
-		if scanErr := failingRows.Scan(&domain, &queued, &maxRetryCount, &nextRetryAt, &lastError, &circuitOpenUntil); scanErr != nil {
+		if scanErr := failingRows.Scan(&domain, &queued, &stoppedCount, &maxRetryCount, &nextRetryAt, &lastError, &circuitOpenUntil); scanErr != nil {
 			continue
 		}
 
@@ -874,6 +871,7 @@ func (h *AdminHandler) GetFederationInspector(c echo.Context) error {
 		failingDomains = append(failingDomains, map[string]interface{}{
 			"domain":             domain,
 			"queued":             queued,
+			"stopped":            stoppedCount,
 			"max_retry_count":    maxRetryCount,
 			"next_retry_at":      nextRetry,
 			"last_error":         lastError,
@@ -936,11 +934,12 @@ func (h *AdminHandler) GetFederationInspector(c echo.Context) error {
 
 	return c.JSON(http.StatusOK, map[string]interface{}{
 		"metrics": map[string]interface{}{
-			"incoming_per_minute":  incomingPerMinute,
-			"outgoing_per_minute":  outgoingPerMinute,
-			"signature_validation": fmt.Sprintf("%.2f%%", validationRate),
-			"retry_queue":          retryQueue,
-			"failing_domains":      len(failingDomains),
+			"incoming_per_minute": incomingPerMinute,
+			"outgoing_per_minute": outgoingPerMinute,
+			"delivery_percent":    deliveryRate,
+			"stopped":             stopped,
+			"retry_queue":         retryQueue,
+			"failing_domains":     len(failingDomains),
 		},
 		"servers":         servers,
 		"failing_domains": failingDomains,

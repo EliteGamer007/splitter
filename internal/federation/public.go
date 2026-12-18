@@ -50,7 +50,7 @@ func QueuePublicNote(ctx context.Context, tx pgx.Tx, origin, author, postID, rep
 	var targets []string
 	seen := map[string]bool{}
 	add := func(inbox string) {
-		if inbox != "" && !seen[inbox] && len(targets) < 50 {
+		if inbox != "" && !seen[inbox] {
 			seen[inbox] = true
 			targets = append(targets, inbox)
 		}
@@ -78,7 +78,7 @@ func QueuePublicNote(ctx context.Context, tx pgx.Tx, origin, author, postID, rep
 	rows, err := tx.Query(ctx, `SELECT DISTINCT ra.inbox_url FROM follows f JOIN remote_actors ra
  ON ra.actor_uri=f.follower_did OR 'did:key:'||ra.username||'@'||ra.domain=f.follower_did
  WHERE f.following_did=$1 AND f.status='accepted' AND ra.inbox_url IS NOT NULL
- ORDER BY ra.inbox_url LIMIT 50`, author)
+ ORDER BY ra.inbox_url`, author)
 	if err != nil {
 		return false, err
 	}
@@ -90,14 +90,21 @@ func QueuePublicNote(ctx context.Context, tx pgx.Tx, origin, author, postID, rep
 		add(inbox)
 	}
 	if len(targets) == 0 {
-		return true, nil
+		return false, nil
 	}
 	if err = db.CheckGrowthBudget(ctx, tx, int64(len(targets)*(len(body)+512))); err != nil {
 		return false, err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO outbox_activities
+	// Bound each INSERT without silently dropping followers beyond the first page.
+	for start := 0; start < len(targets); start += 50 {
+		page := targets[start:min(start+50, len(targets))]
+		_, err = tx.Exec(ctx, `INSERT INTO outbox_activities
  (activity_type,payload,target_inbox,status,next_retry_at,source_post_id,source_reply_id)
  SELECT 'Create',$1::jsonb,inbox,'pending',now(),$3::uuid,NULLIF($4,'')::uuid FROM unnest($2::text[]) AS inbox`,
-		string(body), targets, postID, replyID)
-	return true, err
+			string(body), page, postID, replyID)
+		if err != nil {
+			return false, err
+		}
+	}
+	return true, nil
 }

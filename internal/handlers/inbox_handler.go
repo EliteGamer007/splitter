@@ -579,10 +579,6 @@ func (h *InboxHandler) handleCreate(c echo.Context, activity map[string]interfac
 			}
 		}
 	}
-	if err = tx.Commit(ctx); err != nil {
-		return c.JSON(503, map[string]string{"error": "Unable to persist post"})
-	}
-
 	// Store media attachments from the Note
 	if postID != "" {
 		if attachments, ok := object["attachment"].([]interface{}); ok {
@@ -599,15 +595,19 @@ func (h *InboxHandler) handleCreate(c echo.Context, activity map[string]interfac
 				if mediaType == "" {
 					mediaType = "image/jpeg"
 				}
-				_, mErr := db.GetDB().Exec(ctx,
+				_, mErr := tx.Exec(ctx,
 					`INSERT INTO media (post_id, media_url, media_type) VALUES ($1, $2, $3)`,
 					postID, mediaURL, mediaType,
 				)
 				if mErr != nil {
-					log.Printf("[Inbox] Failed to store media attachment: %v", mErr)
+					return c.JSON(503, map[string]string{"error": "Unable to persist attachment"})
 				}
 			}
 		}
+	}
+
+	if err = tx.Commit(ctx); err != nil {
+		return c.JSON(503, map[string]string{"error": "Unable to persist post"})
 	}
 
 	// Mark as processed
