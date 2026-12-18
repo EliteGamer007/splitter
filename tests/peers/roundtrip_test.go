@@ -49,12 +49,21 @@ func TestPeerProcess(t *testing.T) {
 		t.Fatal("expected loopback")
 	}
 	app := server.NewServer(cfg).Echo()
-	check(t, app.Start(strings.TrimPrefix(cfg.Federation.URL, "http://")))
+	addr := strings.TrimPrefix(cfg.Federation.URL, "http://")
+	if os.Getenv("SPLITTER_TEST_DRAIN") == "manual" {
+		check(t, serveControlled(addr, app))
+		return
+	}
+	startWebDelivery(ctx)
+	check(t, app.Start(addr))
 }
 
 type peer struct {
 	Name, URL string
 	pool      *pgxpool.Pool
+	dsn       string
+	manual    bool
+	stop      func()
 }
 
 func localURL(t *testing.T) string {
@@ -90,8 +99,18 @@ func (p *peer) start(t *testing.T, admin *pgxpool.Pool, other peer) {
 	p.pool, err = pgxpool.New(ctx, u.String())
 	check(t, err)
 	t.Cleanup(p.pool.Close)
+	p.dsn = u.String()
+	p.launch(t, other)
+}
+
+// Restarting the child retains the same database, server URL and signing key.
+func (p *peer) launch(t *testing.T, other peer) {
+	mode := "web"
+	if p.manual {
+		mode = "manual"
+	}
 	cmd := exec.Command(os.Args[0], "-test.run=^TestPeerProcess$", "-test.v")
-	cmd.Env = append(os.Environ(), "SPLITTER_PEER_CHILD=1", "TEST_DATABASE_URL="+u.String(),
+	cmd.Env = append(os.Environ(), "SPLITTER_PEER_CHILD=1", "TEST_DATABASE_URL="+p.dsn, "SPLITTER_TEST_DRAIN="+mode,
 		"ENV_FILE=nonexistent-peer-test.env", "ENV=test", "FEDERATION_ENABLED=true", "FEDERATION_DOMAIN="+p.Name,
 		"FEDERATION_URL="+p.URL, "BASE_URL="+p.URL, "FEDERATION_LOCAL_PEERS="+p.URL+","+other.URL,
 		"FEDERATION_INSTANCE_MAP="+p.Name+"="+p.URL+","+other.Name+"="+other.URL,
@@ -100,9 +119,15 @@ func (p *peer) start(t *testing.T, admin *pgxpool.Pool, other peer) {
 	cmd.Stdout = &logs
 	cmd.Stderr = &logs
 	check(t, cmd.Start())
+	p.stop = func() {
+		if cmd.ProcessState == nil {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+		}
+	}
+	stop := p.stop
 	t.Cleanup(func() {
-		cmd.Process.Kill()
-		cmd.Wait()
+		stop()
 		if t.Failed() {
 			t.Log(logs.String())
 		}
