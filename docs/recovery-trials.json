@@ -1,0 +1,770 @@
+[
+  {
+    "sha": "14072964e18c082a577d46169488c34d22c5d3fe",
+    "offline": {
+      "trials": 20,
+      "missing": 0,
+      "duplicates": 0,
+      "min_downtime_us": 26889,
+      "max_downtime_us": 181280,
+      "median_us": 20537,
+      "p95_us": 75178
+    },
+    "commit_crash": {
+      "trials": 20,
+      "missing": 8,
+      "duplicates": 0,
+      "min_downtime_us": 241843,
+      "max_downtime_us": 578821,
+      "median_us": 16811,
+      "p95_us": 46867
+    },
+    "acknowledged_after_retry": 20,
+    "rows": [
+      {
+        "scenario": "offline",
+        "downtime_us": 80709,
+        "recovery_us": 24336,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 250174,
+        "recovery_us": null,
+        "copies": 0
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 61082,
+        "copies": 1,
+        "replay_us": 15215
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 48971,
+        "recovery_us": 19437,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 386827,
+        "recovery_us": 14071,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 70586,
+        "copies": 1,
+        "replay_us": 11563
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 153697,
+        "recovery_us": 15872,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 272565,
+        "recovery_us": 15260,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 66277,
+        "copies": 1,
+        "replay_us": 12630
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 29135,
+        "recovery_us": 13771,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 241843,
+        "recovery_us": null,
+        "copies": 0
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 54818,
+        "copies": 1,
+        "replay_us": 11143
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 90418,
+        "recovery_us": 31601,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 255925,
+        "recovery_us": null,
+        "copies": 0
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 66270,
+        "copies": 1,
+        "replay_us": 17237
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 168545,
+        "recovery_us": 17279,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 270333,
+        "recovery_us": 15812,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 141829,
+        "copies": 1,
+        "replay_us": 26107
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 63291,
+        "recovery_us": 123327,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 262269,
+        "recovery_us": null,
+        "copies": 0
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 74497,
+        "copies": 1,
+        "replay_us": 13223
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 55230,
+        "recovery_us": 22260,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 281659,
+        "recovery_us": 16811,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 81270,
+        "copies": 1,
+        "replay_us": 13764
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 84418,
+        "recovery_us": 24429,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 266615,
+        "recovery_us": null,
+        "copies": 0
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 64035,
+        "copies": 1,
+        "replay_us": 16873
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 131043,
+        "recovery_us": 20537,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 275717,
+        "recovery_us": 13578,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 42798,
+        "copies": 1,
+        "replay_us": 11220
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 26889,
+        "recovery_us": 14312,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 242015,
+        "recovery_us": null,
+        "copies": 0
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 63336,
+        "copies": 1,
+        "replay_us": 12566
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 136943,
+        "recovery_us": 15934,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 267041,
+        "recovery_us": 13585,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 183401,
+        "copies": 1,
+        "replay_us": 16575
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 81291,
+        "recovery_us": 23319,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 247319,
+        "recovery_us": null,
+        "copies": 0
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 71648,
+        "copies": 1,
+        "replay_us": 15875
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 115818,
+        "recovery_us": 18202,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 391741,
+        "recovery_us": 21548,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 39773,
+        "copies": 1,
+        "replay_us": 13213
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 115788,
+        "recovery_us": 14022,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 286379,
+        "recovery_us": 18428,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 40079,
+        "copies": 1,
+        "replay_us": 17109
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 116731,
+        "recovery_us": 19812,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 280665,
+        "recovery_us": 17533,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 115380,
+        "copies": 1,
+        "replay_us": 18927
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 109373,
+        "recovery_us": 37014,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 280000,
+        "recovery_us": null,
+        "copies": 0
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 208094,
+        "copies": 1,
+        "replay_us": 29726
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 126652,
+        "recovery_us": 22740,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 296866,
+        "recovery_us": 21712,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 153632,
+        "copies": 1,
+        "replay_us": 22580
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 39842,
+        "recovery_us": 31921,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 578821,
+        "recovery_us": 46867,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 59631,
+        "copies": 1,
+        "replay_us": 21253
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 181280,
+        "recovery_us": 75178,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 342477,
+        "recovery_us": 26328,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 121035,
+        "copies": 1,
+        "replay_us": 30873
+      }
+    ]
+  },
+  {
+    "sha": "825a570f49a1d6291a279f240db5e39c7ea51af6",
+    "offline": {
+      "trials": 20,
+      "missing": 0,
+      "duplicates": 0,
+      "min_downtime_us": 20372,
+      "max_downtime_us": 382015,
+      "median_us": 20457,
+      "p95_us": 34950
+    },
+    "commit_crash": {
+      "trials": 20,
+      "missing": 0,
+      "duplicates": 0,
+      "min_downtime_us": 258925,
+      "max_downtime_us": 370720,
+      "median_us": 24154,
+      "p95_us": 31170
+    },
+    "acknowledged_after_retry": 20,
+    "rows": [
+      {
+        "scenario": "offline",
+        "downtime_us": 205182,
+        "recovery_us": 34922,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 285609,
+        "recovery_us": 31659,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 224663,
+        "copies": 1,
+        "replay_us": 22718
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 28227,
+        "recovery_us": 20922,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 291808,
+        "recovery_us": 28409,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 276673,
+        "copies": 1,
+        "replay_us": 16425
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 27993,
+        "recovery_us": 23611,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 274555,
+        "recovery_us": 29747,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 240355,
+        "copies": 1,
+        "replay_us": 16140
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 28998,
+        "recovery_us": 26670,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 277848,
+        "recovery_us": 28994,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 226646,
+        "copies": 1,
+        "replay_us": 19341
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 382015,
+        "recovery_us": 43797,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 284985,
+        "recovery_us": 31170,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 208427,
+        "copies": 1,
+        "replay_us": 22119
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 25305,
+        "recovery_us": 23691,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 265955,
+        "recovery_us": 22434,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 179885,
+        "copies": 1,
+        "replay_us": 14302
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 22039,
+        "recovery_us": 17823,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 291823,
+        "recovery_us": 29248,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 381126,
+        "copies": 1,
+        "replay_us": 21608
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 37736,
+        "recovery_us": 24715,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 285050,
+        "recovery_us": 30002,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 371804,
+        "copies": 1,
+        "replay_us": 22824
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 251073,
+        "recovery_us": 31622,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 370720,
+        "recovery_us": 28079,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 173109,
+        "copies": 1,
+        "replay_us": 19360
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 21700,
+        "recovery_us": 16759,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 288054,
+        "recovery_us": 20712,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 167413,
+        "copies": 1,
+        "replay_us": 13645
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 20372,
+        "recovery_us": 19049,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 266150,
+        "recovery_us": 22020,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 244543,
+        "copies": 1,
+        "replay_us": 17233
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 29294,
+        "recovery_us": 20007,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 267124,
+        "recovery_us": 22532,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 220714,
+        "copies": 1,
+        "replay_us": 15200
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 224910,
+        "recovery_us": 34950,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 290300,
+        "recovery_us": 27970,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 244903,
+        "copies": 1,
+        "replay_us": 19741
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 34678,
+        "recovery_us": 18537,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 262231,
+        "recovery_us": 21429,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 169913,
+        "copies": 1,
+        "replay_us": 15703
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 23187,
+        "recovery_us": 20457,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 273357,
+        "recovery_us": 22522,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 174795,
+        "copies": 1,
+        "replay_us": 14359
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 21463,
+        "recovery_us": 17892,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 263167,
+        "recovery_us": 25442,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 189825,
+        "copies": 1,
+        "replay_us": 14464
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 203587,
+        "recovery_us": 30390,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 306429,
+        "recovery_us": 24154,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 172564,
+        "copies": 1,
+        "replay_us": 16559
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 20389,
+        "recovery_us": 16877,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 263645,
+        "recovery_us": 20309,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 168629,
+        "copies": 1,
+        "replay_us": 15268
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 22773,
+        "recovery_us": 17142,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 258925,
+        "recovery_us": 20844,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 168201,
+        "copies": 1,
+        "replay_us": 13240
+      },
+      {
+        "scenario": "offline",
+        "downtime_us": 21694,
+        "recovery_us": 17371,
+        "copies": 1
+      },
+      {
+        "scenario": "commit-crash",
+        "downtime_us": 274322,
+        "recovery_us": 19746,
+        "copies": 1
+      },
+      {
+        "scenario": "drop-ack",
+        "downtime_us": 174448,
+        "copies": 1,
+        "replay_us": 13987
+      }
+    ]
+  }
+]
