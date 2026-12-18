@@ -6,13 +6,20 @@ import (
 	"strings"
 
 	"splitter/internal/db"
+	"splitter/internal/federation"
 	"splitter/internal/models"
 
 	"github.com/jackc/pgx/v5"
 )
 
 // ReplyRepository handles database operations for replies
-type ReplyRepository struct{}
+type ReplyRepository struct{ publicOrigin string }
+
+// WithPublicDelivery enables atomic Create delivery on this copy only.
+func (r ReplyRepository) WithPublicDelivery(origin string) *ReplyRepository {
+	r.publicOrigin = origin
+	return &r
+}
 
 // NewReplyRepository creates a new ReplyRepository
 func NewReplyRepository() *ReplyRepository {
@@ -117,10 +124,20 @@ func (r *ReplyRepository) Create(ctx context.Context, authorDID string, reply *m
 		}
 	}
 
+	queued := false
+	if r.publicOrigin != "" {
+		queued, err = federation.QueuePublicNote(ctx, tx, r.publicOrigin, authorDID, newReply.PostID, newReply.ID, newReply.Content, "", newReply.CreatedAt)
+		if err != nil {
+			return nil, fmt.Errorf("queue public delivery: %w", err)
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
+	if queued {
+		federation.WakePublicDelivery()
+	}
 	return &newReply, nil
 }
 

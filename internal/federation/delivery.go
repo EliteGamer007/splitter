@@ -1,12 +1,10 @@
 package federation
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"log"
-	"net/http"
 	"strings"
 	"time"
 
@@ -59,82 +57,18 @@ func DeliverActivity(activity *Activity, targetInbox string) error {
 	}
 
 	// Store in outbox
-	outboxID, err := storeOutboxActivity(ctx, activity.Type, body, targetInbox)
+	// Reserve the first attempt before leaving PostgreSQL so a separate
+	// worker cannot race this synchronous send.
+	var row delivery
+	row.body, row.inbox = body, targetInbox
+	err = db.GetDB().QueryRow(ctx, `INSERT INTO outbox_activities
+ (activity_type,payload,target_inbox,status,next_retry_at,last_attempt_at)
+ VALUES ($1,$2::jsonb,$3,'pending',now()+interval '30 seconds',now())
+ RETURNING id::text,next_retry_at`, activity.Type, string(body), targetInbox).Scan(&row.id, &row.lease)
 	if err != nil {
-		log.Printf("[Federation] Warning: failed to store outbox activity: %v", err)
+		return fmt.Errorf("store outbound activity: %w", err)
 	}
-
-	return deliverOutboxPayload(ctx, outboxID, activity.Type, body, targetInbox)
-}
-
-func deliverOutboxPayload(ctx context.Context, outboxID, activityType string, payload []byte, targetInbox string) error {
-	targetDomain := extractDomainFromURI(targetInbox)
-	if targetDomain == "" {
-		updateOutboxFailure(ctx, outboxID, "could not extract domain from inbox URL")
-		return fmt.Errorf("could not extract domain from inbox URL: %s", targetInbox)
-	}
-
-	if IsDomainBlocked(ctx, targetDomain) {
-		updateOutboxFailure(ctx, outboxID, fmt.Sprintf("target domain %s is blocked", targetDomain))
-		// recordFederationConnection(ctx, GetInstanceDomain(), targetDomain, "failed")
-		// recordDeliveryFailure(ctx, targetDomain)
-		return fmt.Errorf("target domain %s is blocked", targetDomain)
-	}
-
-	// if IsCircuitOpen(ctx, targetDomain) {
-	// 	updateOutboxFailure(ctx, outboxID, fmt.Sprintf("circuit breaker open for domain %s", targetDomain))
-	// 	recordFederationConnection(ctx, GetInstanceDomain(), targetDomain, "failed")
-	// 	return fmt.Errorf("circuit breaker open for domain %s", targetDomain)
-	// }
-
-	req, err := http.NewRequest("POST", targetInbox, bytes.NewReader(payload))
-	if err != nil {
-		updateOutboxFailure(ctx, outboxID, "failed to create request")
-		// recordFederationConnection(ctx, GetInstanceDomain(), targetDomain, "failed")
-		// recordDeliveryFailure(ctx, targetDomain)
-		return fmt.Errorf("failed to create request: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/activity+json")
-	req.Header.Set("Accept", "application/activity+json")
-
-	privKey := GetInstancePrivateKey()
-	if privKey == nil {
-		return fmt.Errorf("federation signing key unavailable")
-	}
-	if privKey != nil {
-		var signedActivity Activity
-		if err := json.Unmarshal(payload, &signedActivity); err != nil || signedActivity.Actor == "" {
-			return fmt.Errorf("missing activity actor")
-		}
-		keyID := signedActivity.Actor + "#main-key"
-		if err := SignRequest(req, privKey, keyID); err != nil {
-			log.Printf("[Federation] Warning: failed to sign request: %v", err)
-		}
-	}
-
-	client := NewHTTPClient(15 * time.Second)
-	resp, err := client.Do(req)
-	if err != nil {
-		updateOutboxFailure(ctx, outboxID, err.Error())
-		// recordFederationConnection(ctx, GetInstanceDomain(), targetDomain, "failed")
-		// recordDeliveryFailure(ctx, targetDomain)
-		return fmt.Errorf("delivery failed: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-		updateOutboxSent(ctx, outboxID)
-		// recordFederationConnection(ctx, GetInstanceDomain(), targetDomain, "sent")
-		// recordDeliverySuccess(ctx, targetDomain)
-		log.Printf("[Federation] Delivered %s to %s (status: %d)", activityType, targetInbox, resp.StatusCode)
-		return nil
-	}
-
-	errMsg := fmt.Sprintf("delivery returned status %d", resp.StatusCode)
-	updateOutboxFailure(ctx, outboxID, errMsg)
-	// recordFederationConnection(ctx, GetInstanceDomain(), targetDomain, "failed")
-	// recordDeliveryFailure(ctx, targetDomain)
-	return fmt.Errorf("%s", errMsg)
+	return row.send(ctx)
 }
 
 // DeliverToActor resolves a remote actor and delivers an activity to their inbox
@@ -352,85 +286,6 @@ func BuildUpdateActorActivity(actorURI, username, displayName, summary, avatarUR
 		Object:  object,
 		To:      []string{"https://www.w3.org/ns/activitystreams#Public"},
 	}
-}
-
-// storeOutboxActivity stores an activity in the outbox table
-func storeOutboxActivity(ctx context.Context, activityType string, payload []byte, targetInbox string) (string, error) {
-	var id string
-
-	// Convert JSON bytes to string so Postgres JSONB can parse it correctly
-	payloadStr := string(payload)
-
-	err := db.GetDB().QueryRow(ctx,
-		`INSERT INTO outbox_activities (activity_type, payload, target_inbox, status, next_retry_at)
-		 VALUES ($1, $2::jsonb, $3, 'pending', now()) RETURNING id::text`,
-		activityType, payloadStr, targetInbox,
-	).Scan(&id)
-
-	return id, err
-}
-
-func updateOutboxSent(ctx context.Context, id string) {
-	if id == "" {
-		return
-	}
-	db.GetDB().Exec(ctx,
-		`UPDATE outbox_activities
-		 SET status = 'sent',
-		     last_error = NULL,
-		     next_retry_at = NULL,
-		     last_attempt_at = now()
-		 WHERE id = $1`,
-		id,
-	)
-}
-
-func updateOutboxFailure(ctx context.Context, id string, lastError string) {
-	if id == "" {
-		return
-	}
-
-	attempt := 1
-	_ = db.GetDB().QueryRow(ctx,
-		`SELECT retry_count + 1 FROM outbox_activities WHERE id = $1`,
-		id,
-	).Scan(&attempt)
-
-	db.GetDB().Exec(ctx,
-		`UPDATE outbox_activities
-		 SET status = 'failed',
-		     retry_count = retry_count + 1,
-		     last_error = LEFT($1, 512),
-		     next_retry_at = now() + $2::interval,
-		     last_attempt_at = now()
-		 WHERE id = $3`,
-		lastError,
-		formatBackoffInterval(calculateRetryDelay(attempt)),
-		id,
-	)
-}
-
-// RetryOutboxActivity re-attempts delivery for an existing outbox record.
-func RetryOutboxActivity(ctx context.Context, outboxID string) error {
-	if strings.TrimSpace(outboxID) == "" {
-		return fmt.Errorf("outbox id is required")
-	}
-
-	var activityType string
-	var payload []byte
-	var targetInbox string
-
-	err := db.GetDB().QueryRow(ctx,
-		`SELECT activity_type, payload, target_inbox
-		 FROM outbox_activities
-		 WHERE id = $1`,
-		outboxID,
-	).Scan(&activityType, &payload, &targetInbox)
-	if err != nil {
-		return fmt.Errorf("failed to load outbox activity: %w", err)
-	}
-
-	return deliverOutboxPayload(ctx, outboxID, activityType, payload, targetInbox)
 }
 
 // IsDomainBlocked checks if a domain is blocked for federation

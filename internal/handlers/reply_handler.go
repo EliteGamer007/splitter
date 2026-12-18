@@ -90,7 +90,11 @@ func (h *ReplyHandler) CreateReply(c echo.Context) error {
 		}
 	}
 
-	reply, err := h.Repo.Create(c.Request().Context(), authorDID, &req, depth)
+	repo := h.Repo
+	if h.cfg != nil && h.cfg.Federation.Enabled {
+		repo = repo.WithPublicDelivery(h.cfg.Federation.URL)
+	}
+	reply, err := repo.Create(c.Request().Context(), authorDID, &req, depth)
 	if err != nil {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to create reply"})
 	}
@@ -109,7 +113,7 @@ func (h *ReplyHandler) CreateReply(c echo.Context) error {
 			// For remote posts, use the original_post_uri; for local posts, build a local URL
 			parentPost, pErr := h.PostRepo.GetByID(context.Background(), req.PostID)
 			var inReplyTo string
-			if pErr != nil || parentPost == nil {
+			if pErr != nil || parentPost == nil || parentPost.Visibility == "public" {
 				return
 			}
 			if parentPost.IsRemote && parentPost.OriginalPostURI != "" {

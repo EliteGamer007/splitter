@@ -6,13 +6,20 @@ import (
 	"time"
 
 	"splitter/internal/db"
+	"splitter/internal/federation"
 	"splitter/internal/models"
 
 	"github.com/jackc/pgx/v5"
 )
 
 // PostRepository handles database operations for posts
-type PostRepository struct{}
+type PostRepository struct{ publicOrigin string }
+
+// WithPublicDelivery enables atomic Create delivery on this copy only.
+func (r PostRepository) WithPublicDelivery(origin string) *PostRepository {
+	r.publicOrigin = origin
+	return &r
+}
 
 type PostFederationMeta struct {
 	AuthorDID       string
@@ -120,10 +127,20 @@ func (r *PostRepository) CreateWithMedia(ctx context.Context, authorDID string, 
 		newPost.Media = []models.Media{media}
 	}
 
+	queued := false
+	if r.publicOrigin != "" {
+		queued, err = federation.QueuePublicNote(ctx, tx, r.publicOrigin, authorDID, newPost.ID, "", newPost.Content, mediaURL, newPost.CreatedAt)
+		if err != nil {
+			return nil, fmt.Errorf("queue public delivery: %w", err)
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
+	if queued {
+		federation.WakePublicDelivery()
+	}
 	return &newPost, nil
 }
 

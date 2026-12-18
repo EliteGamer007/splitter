@@ -111,7 +111,11 @@ func (h *PostHandler) CreatePost(c echo.Context) error {
 	if err := req.Validate(len(mediaData) > 0); err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
 	}
-	post, err := h.postRepo.CreateWithMedia(c.Request().Context(), did, &req, mediaURL, mediaType, mediaData)
+	repo := h.postRepo
+	if h.cfg != nil && h.cfg.Federation.Enabled {
+		repo = repo.WithPublicDelivery(h.cfg.Federation.URL)
+	}
+	post, err := repo.CreateWithMedia(c.Request().Context(), did, &req, mediaURL, mediaType, mediaData)
 	if err != nil {
 		if errors.Is(err, db.ErrStorageQuota) {
 			return c.JSON(http.StatusInsufficientStorage, map[string]string{"error": err.Error()})
@@ -121,8 +125,8 @@ func (h *PostHandler) CreatePost(c echo.Context) error {
 		})
 	}
 
-	// Federation Hook: Deliver to remote followers
-	if h.cfg != nil && h.cfg.Federation.Enabled {
+	// Restricted content keeps the original audience-specific delivery.
+	if h.cfg != nil && h.cfg.Federation.Enabled && post.Visibility != "public" {
 		log.Printf("[Federation] Post created by %s, triggering delivery...", did)
 		go func() {
 			// Fetch user to get username
@@ -152,8 +156,6 @@ func (h *PostHandler) CreatePost(c echo.Context) error {
 			// Deliver to followers
 			federation.DeliverPostToAudience(activity, did, post.Visibility)
 		}()
-	} else {
-		log.Printf("[Federation] Federation disabled, skipping delivery for post %s", post.ID)
 	}
 
 	// Actual public @split mentions may schedule one bounded configured AI reply.
