@@ -3,7 +3,7 @@ package federation
 import (
 	"context"
 	"fmt"
-	"log"
+
 	"math"
 	"sync"
 	"time"
@@ -45,6 +45,9 @@ func calculateRetryDelay(attempt int) time.Duration {
 		attempt = 1
 	}
 
+	if attempt >= 9 {
+		return time.Hour
+	}
 	base := 15 * time.Second
 	multiplier := math.Pow(2, float64(attempt-1))
 	delay := time.Duration(multiplier) * base
@@ -143,45 +146,6 @@ func IsCircuitOpen(ctx context.Context, domain string) bool {
 	}
 
 	return openUntil.After(time.Now().UTC())
-}
-
-// RetryOutboxBatch retries due outbox entries (pending/failed) with exponential backoff.
-func RetryOutboxBatch(ctx context.Context, batchSize int) (int, int, error) {
-	if batchSize <= 0 {
-		batchSize = 25
-	}
-	maxRetries, _, _ := currentDeliveryPolicy()
-
-	rows, err := db.GetDB().Query(ctx, `
-		SELECT id::text
-		FROM outbox_activities
-		WHERE status IN ('pending','failed')
-		  AND retry_count < $1
-		  AND COALESCE(next_retry_at, now()) <= now()
-		ORDER BY created_at ASC
-		LIMIT $2
-	`, maxRetries, batchSize)
-	if err != nil {
-		return 0, 0, err
-	}
-	defer rows.Close()
-
-	processed := 0
-	failed := 0
-	for rows.Next() {
-		var outboxID string
-		if scanErr := rows.Scan(&outboxID); scanErr != nil {
-			continue
-		}
-
-		processed++
-		if retryErr := RetryOutboxActivity(ctx, outboxID); retryErr != nil {
-			failed++
-			log.Printf("[FederationWorker] Retry failed for outbox=%s: %v", outboxID, retryErr)
-		}
-	}
-
-	return processed, failed, nil
 }
 
 // RecalculateInstanceReputation recomputes domain reputation using spam + failure signals.

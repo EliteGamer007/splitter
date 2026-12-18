@@ -44,6 +44,9 @@ func run() error {
 	httpServer.IdleTimeout = 60 * time.Second
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if cfg.Federation.Enabled {
+		federation.StartPublicDelivery(ctx)
+	}
 	go func() {
 		<-ctx.Done()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
