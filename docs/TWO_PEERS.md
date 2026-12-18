@@ -32,4 +32,4 @@ For an optional browser check, follow [the frontend instructions](https://github
 
 ## Scope
 
-This exercises direct replies to a root post between two Splitter instances. Local nested replies retain their existing parent IDs. Arbitrary remote reply trees, offline delivery guarantees and interoperability with other products are separate concerns. The public deployment still uses a single web service.
+This exercises direct replies to a root post between two Splitter instances. Local nested replies retain their existing parent IDs. Arbitrary remote reply trees, offline delivery guarantees and interoperability with other products are separate concerns. The public deployment still uses a single web service. [See outage recovery, raw observations and limitations](RECOVERY.md).

@@ -1,12 +1,26 @@
 # Splitter
 
-A federated social network built as a college team project with Go, Next.js and PostgreSQL. Splitter combines a social feed, browser-managed identity, encrypted messaging and ActivityPub federation in a peach light theme and a dark theme.
+A college team project built with Go, PostgreSQL and Next.js. People on independent servers can follow each other, exchange encrypted messages and reply to the same post.
 
-**[Live demo](https://splitter-social.vercel.app)** · [Backend health](https://splitter-m0kv.onrender.com/api/v1/health) · [Deployment guide](DEPLOYMENT.md) · [Demo walkthrough](docs/DEMO.md)
+**[Watch a reply survive a crash](https://splitter-social.vercel.app/outage)** · [Explore the app](https://splitter-social.vercel.app/?page=explore) · [Results and reproduction](docs/RECOVERY.md) · [Browser recovery](https://github.com/EliteGamer007/Splitter-frontend/blob/main/docs/BROWSER_RECOVERY.md)
 
-> The repaired portfolio deployment was released on 3 November 2026. The primary API reports its release revision at `/api/v1/status`; the historical second service is suspended. See the [release report](docs/REPAIR_STATUS.md) for verification and operational limits.
+### Engineering contribution · S Sanjeev Srinivas
 
-[Follow a signed reply across two disposable servers](docs/TWO_PEERS.md) · [Integration test](tests/peers/roundtrip_test.go)
+I [traced a missing remote reply](https://github.com/EliteGamer007/splitter/commit/f78f934), then [changed the write path](https://github.com/EliteGamer007/splitter/commit/825a570) so PostgreSQL saves public replies and delivery requests together. When I deliberately crashed the sender after it confirmed a save, **8 of 20 replies went missing before the change and 0 of 20 after**. The [120 local observations](docs/recovery-trials.json) include two controls. Both versions recovered ordinary 503 failures and showed one copy after a lost acknowledgement.
+
+```mermaid
+sequenceDiagram
+  participant B as Bob on Bravo
+  participant A as Alice on Alpha
+  B->>B: Save reply + delivery in one transaction
+  Note over B: Restart, then claim pending work
+  B->>A: Signed reply with original post URI
+  A--xB: Acknowledgement lost
+  B->>A: Same activity ID, fresh signature
+  A-->>B: Already stored, one visible reply
+```
+
+Run `go test -count=1 -v ./tests/peers` with a [disposable local PostgreSQL database](docs/TWO_PEERS.md). The [web deployment](https://github.com/EliteGamer007/Splitter-frontend/tree/main) uses one free primary. The second server runs only during local tests. [Team frontend](https://github.com/Jaswita/Splitter-frontend) · [Deployment guide](DEPLOYMENT.md) · [API status](https://splitter-m0kv.onrender.com/api/v1/status)
 
 ## Features
 
