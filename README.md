@@ -20,7 +20,7 @@ sequenceDiagram
   A-->>B: Already stored, one visible reply
 ```
 
-Run `go test -count=1 -v ./tests/peers` with a [disposable local PostgreSQL database](docs/TWO_PEERS.md). The [web deployment](https://github.com/EliteGamer007/Splitter-frontend/tree/main) uses one free primary. The second server runs only during local tests. [Team frontend](https://github.com/Jaswita/Splitter-frontend) · [Deployment guide](DEPLOYMENT.md) · [API status](https://splitter-m0kv.onrender.com/api/v1/status)
+Run `go test -count=1 -v ./tests/peers` with a [disposable local PostgreSQL database](docs/TWO_PEERS.md). The [web deployment](https://github.com/EliteGamer007/Splitter-frontend/tree/main) uses one free primary. The second server runs only during local tests. [Team frontend](https://github.com/Jaswita/Splitter-frontend) · [Documentation](docs/README.md) · [Deployment guide](docs/DEPLOYMENT.md) · [API status](https://splitter-m0kv.onrender.com/api/v1/status)
 
 ## Features
 
@@ -69,7 +69,7 @@ go run ./cmd/migrate
 go run ./cmd/server
 ```
 
-The server does not migrate the schema, reset credentials or create administrators on startup. To create the first administrator, use `cmd/bootstrap-admin` with the documented environment variables in [DEPLOYMENT.md](DEPLOYMENT.md).
+The server does not migrate the schema, reset credentials or create administrators on startup. To create the first administrator, use `cmd/bootstrap-admin` with the documented environment variables in [DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 The frontend is a **separate repository** at [EliteGamer007/Splitter-frontend](https://github.com/EliteGamer007/Splitter-frontend), the deployment fork of [Jaswita/Splitter-frontend](https://github.com/Jaswita/Splitter-frontend). In a combined local checkout:
 

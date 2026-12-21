@@ -17,10 +17,10 @@ build: ## Build the application
 	go build -o bin/server cmd/server/main.go
 
 test: ## Run tests
-	go test -v ./...
+	go test -v -p 1 ./cmd/... ./internal/... ./tests/...
 
 test-cover: ## Run tests with coverage
-	go test -v -coverprofile=coverage.out ./...
+	go test -v -p 1 -coverprofile=coverage.out ./cmd/... ./internal/... ./tests/...
 	go tool cover -html=coverage.out
 
 clean: ## Clean build artifacts
@@ -29,7 +29,7 @@ clean: ## Clean build artifacts
 
 migrate-up: ## Run database migrations
 	@echo "Running migrations..."
-	psql -U $(DB_USER) -d $(DB_NAME) -f migrations/000_master_schema.sql
+	go run ./cmd/migrate
 
 migrate-down: ## Rollback database migrations (manual)
 	@echo "Please manually rollback migrations"

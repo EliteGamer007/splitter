@@ -37,4 +37,4 @@ Scope: federation updates, profile/privacy persistence, message trust-gating, an
 
 Use:
 
-`powershell -ExecutionPolicy Bypass -File tests/reports/run_recent_impl_suite.ps1`
+`powershell -ExecutionPolicy Bypass -File tests/scripts/run_recent_impl_suite.ps1`

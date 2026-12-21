@@ -1,5 +1,7 @@
+Set-Location (Resolve-Path (Join-Path $PSScriptRoot "../.."))
 $ErrorActionPreference = "Continue"
 
+$failed = $false
 $resultsDir = "tests\results"
 if (-Not (Test-Path -Path $resultsDir)) {
     New-Item -ItemType Directory -Force -Path $resultsDir | Out-Null
@@ -50,6 +52,7 @@ foreach ($key in $testCategories.Keys) {
         Write-Host $statusMsg -ForegroundColor Green
         $statusMsg | Out-File -FilePath $resultsFile -Append -Encoding UTF8
     } else {
+        $failed = $true
         $statusMsg = "[$endTs] $key tests FAILED.`n"
         Write-Host $statusMsg -ForegroundColor Red
         $statusMsg | Out-File -FilePath $resultsFile -Append -Encoding UTF8
@@ -59,3 +62,5 @@ foreach ($key in $testCategories.Keys) {
 $completionMsg = "Splitter Regression Test Suite Completed at $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
 Write-Host $completionMsg -ForegroundColor Cyan
 $completionMsg | Out-File -FilePath $resultsFile -Append -Encoding UTF8
+
+if ($failed) { exit 1 }

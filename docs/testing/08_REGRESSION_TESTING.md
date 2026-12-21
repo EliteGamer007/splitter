@@ -1,7 +1,7 @@
 # Regression Testing Guide
 
 ## Overview
-Regression testing ensures that new application features (like the new ephemeral stories feature) do not inadvertently break existing, working functionality. The script `scripts/run_regression_tests.ps1` executes all test categories in a specific order, acting as the primary CI/CD safety mechanism.
+Regression testing ensures that new application features (like the new ephemeral stories feature) do not inadvertently break existing, working functionality. The script `tests/scripts/run_regression_tests.ps1` executes all test categories in a specific order, acting as a local check. The current CI workflow also covers package tests and the two-peer suite.
 
 Integration tests may show intermittent failures in CI environments. This occurs when newly inserted database records are not immediately visible across pooled database connections. These failures are related to database connection pooling behavior rather than application logic errors.
 
