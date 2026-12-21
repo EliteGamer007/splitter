@@ -1,0 +1,22 @@
+syntax = "proto3";
+package splitter.monitor;
+option go_package = "splitter/internal/monitor";
+service Monitor { rpc Watch(Subscription) returns (stream Snapshot); }
+message Subscription {}
+message Snapshot {
+  int64 at = 1;
+  int64 backlog = 2;
+  int64 retrying = 3;
+  int64 exhausted = 4;
+  int64 stopped = 5;
+  repeated Bucket hours = 6;
+  repeated Peer peers = 7;
+  repeated Incident incidents = 8;
+  int32 sent_minute = 9;
+  int32 latency_ms = 10;
+  bool limited = 11;
+  int32 delivered = 12;
+}
+message Bucket { int64 start = 1; int32 sent = 2; int32 failed = 3; }
+message Peer { string host = 1; string state = 2; int64 at = 3; }
+message Incident { string host = 1; string kind = 2; int64 at = 3; }

@@ -2,6 +2,8 @@
 
 Start with the [walkthrough](DEMO.md), then [run two local peers](TWO_PEERS.md) or inspect the [outage recovery results](RECOVERY.md).
 
+See the [public delivery monitor](DELIVERY_MONITOR.md) for live queue and peer diagnostics.
+
 ## Follow a request
 
 | Boundary | Implementation |

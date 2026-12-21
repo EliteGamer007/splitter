@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"splitter/internal/db"
+	"splitter/internal/monitor"
 )
 
 type delivery struct {
@@ -131,6 +132,9 @@ func (d delivery) send(ctx context.Context) error {
 	if tag.RowsAffected() != 1 {
 		return errors.New("delivery lease superseded")
 	}
+	if d.public {
+		monitor.Changed()
+	}
 	return sendErr
 }
 
@@ -164,6 +168,7 @@ func drain(ctx context.Context, size int, publicOnly bool) (int, int, error) {
 var publicWake = make(chan struct{}, 1)
 
 func WakePublicDelivery() {
+	monitor.Changed()
 	select {
 	case publicWake <- struct{}{}:
 	default:

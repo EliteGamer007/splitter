@@ -80,7 +80,7 @@ func NewServer(cfg *config.Config) *Server {
 	// Global middleware
 	e.Use(echomiddleware.Logger())
 	e.Use(echomiddleware.Recover())
-	e.Use(echomiddleware.ContextTimeout(12 * time.Second))
+	e.Use(echomiddleware.ContextTimeoutWithConfig(echomiddleware.ContextTimeoutConfig{Timeout: 12 * time.Second, Skipper: func(c echo.Context) bool { return c.Path() == "/api/v1/admin/delivery-stream" }}))
 	e.Use(echomiddleware.BodyLimit("6M")) // Limit body size to 6MB (allow overhead for 5MB file)
 	// CORS: use CORS_ORIGINS env var if set, otherwise default to localhost
 	corsOrigins := []string{
@@ -318,6 +318,7 @@ func setupRoutes(
 	admin.POST("/users/:id/suspend", adminHandler.SuspendUser)
 	admin.POST("/users/:id/unsuspend", adminHandler.UnsuspendUser)
 	admin.GET("/actions", adminHandler.GetAdminActions)
+	admin.GET("/delivery-stream", adminHandler.DeliveryStream(cfg.Worker.MaxRetryCount))
 	admin.GET("/federation-inspector", adminHandler.GetFederationInspector)
 	admin.GET("/federation/reputation", adminHandler.GetInstanceReputation)
 	admin.GET("/federation/network", adminHandler.GetFederationNetwork)
