@@ -82,3 +82,16 @@ package-lock.json
 
 # Frontend has its own repository and release history.
 /Splitter-frontend/
+
+# Local test reports and scratch captures
+/tests/results/
+/tests/reports/*.xml
+/tests/reports/*.json
+/out*.txt
+/test_results*.txt
+/diff.txt
+/reply_err.txt
+/temp.txt
+/verify.txt
+*_backup.py
+__pycache__/
