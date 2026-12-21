@@ -11,7 +11,7 @@ The portfolio configuration targets **one existing Render free web service**, Ve
 | Historical peer | https://splitter-2.onrender.com (suspended; database retained) |
 | Database | Existing private Neon PostgreSQL project |
 
-The old `splitter-red-phi.vercel.app` frontend address is obsolete. The repaired backend and frontend were deployed to the existing production services on 3 November 2026. Production migrations were applied after a verified encrypted backup, the exposed database password and JWT secret were rotated, and public health/readiness/feed/CORS checks passed. The secondary Render service is suspended with its database preserved. See [the release report](docs/REPAIR_STATUS.md).
+The old `splitter-red-phi.vercel.app` frontend address is obsolete. The repaired backend and frontend were deployed to the existing production services on 3 November 2026. Production migrations were applied after a verified encrypted backup, the exposed database password and JWT secret were rotated, and public health/readiness/feed/CORS checks passed. The secondary Render service is suspended with its database preserved. See [the release report](REPAIR_STATUS.md).
 
 ## Backend configuration
 
@@ -46,7 +46,7 @@ Render health check: `/api/v1/health`. It is cheap and does not query Neon. `/ap
 2. Build the backend image and apply migrations **once**, using the same database environment as the server: `migrate -dir /app/migrations` in the image, or `go run ./cmd/migrate` from source. The runner applies the master baseline followed by the ordered upgrades, uses a migration lock, commits successful migrations transactionally, and exits nonzero on failure. Stop the release on an error.
 3. Deploy the API to the existing primary service. Startup only validates configuration and opens the database; it performs no automatic account resets, data cleanup or schema alterations.
 4. Verify health, readiness, status and CORS for the frontend origin. Then publish the matching frontend revision.
-5. Complete the short walkthrough in [docs/DEMO.md](docs/DEMO.md): login, post/reply, profile, follow approval, encrypted DM and both themes. Confirm the public production domain points at the intended Vercel deployment.
+5. Complete the short walkthrough in [docs/DEMO.md](DEMO.md): login, post/reply, profile, follow approval, encrypted DM and both themes. Confirm the public production domain points at the intended Vercel deployment.
 
 Use an additive rollout with a backup. Do not blindly reverse schema changes or delete migration records to roll back an app revision.
 

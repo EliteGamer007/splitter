@@ -82,4 +82,4 @@ All diagrams use [Mermaid](https://mermaid.js.org/) syntax and will render autom
 - [Database Schema Documentation](../DATABASE_SCHEMA.md)
 - [Coding Standards](../CODING_STANDARDS.md)
 - [Troubleshooting Guide](../TROUBLESHOOTING.md)
-- [Full Stack Documentation](../FULL_STACK_DOCUMENTATION.md)
+- [Full Stack Documentation](../../README.md#architecture)

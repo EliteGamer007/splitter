@@ -1,4 +1,4 @@
-> Historical audit of 31 October 2026. For the subsequent repair branch and final verification, see [repair status](docs/REPAIR_STATUS.md).
+> Historical audit of 31 October 2026. For the subsequent repair branch and final verification, see [repair status](../REPAIR_STATUS.md).
 
 **Splitter project status report — 31 October 2026**
 

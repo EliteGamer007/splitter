@@ -42,4 +42,4 @@ The UI is built using the following core components:
 
 ## Customization
 
-To add a new theme or modify existing styles, please refer to the [RECIPES.md](RECIPES.md#2-customize-the-frontend-theme) guide.
+For current styles, see the [frontend source](https://github.com/EliteGamer007/Splitter-frontend).

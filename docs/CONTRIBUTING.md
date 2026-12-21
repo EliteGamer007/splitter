@@ -199,7 +199,7 @@ func (h *YourHandler) Create(c echo.Context) error {
 - Check existing issues on GitHub
 - Ask questions in team chat
 - Review documentation in `/docs`
-- Refer to [README.md](README.md) for setup
+- Refer to [README.md](../README.md) for setup
 
 ## Code Review Checklist
 
