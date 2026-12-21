@@ -1,4 +1,4 @@
-Set-Location "c:\Users\Sanjeev Srinivas\Desktop\splitter"
+Set-Location (Resolve-Path (Join-Path $PSScriptRoot "../.."))
 
 Write-Host "Running recent implementation validation suite..." -ForegroundColor Cyan
 
