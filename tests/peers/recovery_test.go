@@ -210,6 +210,12 @@ func TestReplyRecovery(t *testing.T) {
 				t.Fatalf("%s: %d undelivered rows after recovery", scenario, pending)
 			}
 
+			var sends, failures int
+			check(t, b.pool.QueryRow(ctx, "SELECT count(*) FILTER (WHERE outcome='sent'),count(*) FILTER (WHERE outcome='unreachable') FROM delivery_samples").Scan(&sends, &failures))
+			if sends == 0 || failures == 0 {
+				t.Fatal("missing public delivery history")
+			}
+			t.Logf("monitor cumulative: %d sent, %d transport/server failures", sends, failures)
 			obs, err := json.Marshal(observation{scenario, recovered.Sub(down).Microseconds(), elapsed.Microseconds(), copies})
 			check(t, err)
 			t.Logf("TRIAL %s", obs)
